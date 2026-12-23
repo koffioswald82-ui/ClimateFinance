@@ -3,11 +3,13 @@
 
 Where would a $100 million green fund invest if its mandate rewarded social impact? In this experiment the balanced portfolio sends zero dollars to low-income economies. Requiring a 20% share moves $27.9 million across projects. The difference between the target and the total reallocation reflects changes elsewhere in the portfolio.
 
-[W&B report](https://forge.coreweave.com/wandb/koffioswald82-skema-business-school/ClimateFinance/reports/Who-receives-the-green-dollar--VmlldzoxODQ3MDQxNw==) · [Experiment workspace](https://forge.coreweave.com/wandb/koffioswald82-skema-business-school/ClimateFinance) · [Interactive presentation](demo/ClimateFinance.html) · [24-second video](demo/ClimateFinance.mp4) · [Research paper](paper/main.pdf)
+[Live demo](https://oswaldjaures-climatefinance.static.hf.space/) · [Hugging Face Space](https://huggingface.co/spaces/OswaldJaures/ClimateFinance) · [W&B report](https://forge.coreweave.com/wandb/koffioswald82-skema-business-school/ClimateFinance/reports/Who-receives-the-green-dollar--VmlldzoxODQ3MDQxNw==) · [Experiment workspace](https://forge.coreweave.com/wandb/koffioswald82-skema-business-school/ClimateFinance) · [Interactive presentation](demo/ClimateFinance.html) · [24-second video](demo/ClimateFinance.mp4) · [Research paper](paper/main.pdf)
 
 ![Three scenes from the short film](demo/preview.jpg)
 
 ## Present the experiment
+
+[Launch the browser optimizer](https://oswaldjaures-climatefinance.static.hf.space/) without installing Python. Set the low-income minimum to 20% and click **Optimize portfolio**. The public Space uses HiGHS WebAssembly to solve the allocation in the browser with precomputed Python scenario draws. The [Space files](https://huggingface.co/spaces/OswaldJaures/ClimateFinance/tree/main) contain the web interface, solver and evaluation panels. The Streamlit version runs locally.
 
 [Download the repository](https://github.com/koffioswald82-ui/ClimateFinance/archive/refs/heads/main.zip) and extract it. Open **demo/ClimateFinance.html** directly in a modern browser. It contains its data and runs offline. It replays computed experiments. Drag the globe, hover over a country, press Space to pause or use the arrow keys to change chapters. Pick a point in Frontier to reveal its exposures. In Mandate switch from 0% to 20%. Restart resets the selections. The silent 24-second MP4 focuses on three charts. [Film.html](demo/Film.html) plays the same short presentation offline. On macOS after setup, double-click **Open ClimateFinance.command** for the Streamlit dashboard. The sidebar opens Portfolio, Experiments, Film, Interactive globe and Paper.
 
