@@ -10,3 +10,6 @@ dependencies = ["pandas","numpy","torch","scikit-learn","pymc","jax","pymoo","cv
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+
+[project.optional-dependencies]
+tracking = ["wandb>=0.32,<0.33", "wandb-workspaces>=0.5,<0.6"]

@@ -45,13 +45,13 @@ def read():
 
 
 class QuantileNet(nn.Module):
-    def __init__(self, sizes):
+    def __init__(self, sizes, dropout=0.12):
         super().__init__()
         self.emb = nn.ModuleList(nn.Embedding(n + 1, 5, padding_idx=0) for n in sizes)
         self.head = nn.Sequential(
             nn.Linear(2 + 5 * len(sizes), 64),
             nn.SiLU(),
-            nn.Dropout(0.12),
+            nn.Dropout(dropout),
             nn.Linear(64, 32),
             nn.SiLU(),
             nn.Linear(32, 3),
@@ -67,11 +67,8 @@ class QuantileNet(nn.Module):
         )
 
 
-def train(d, out):
-    torch.set_num_threads(1)
-    fit = (d.year <= 2021).to_numpy().copy()
-    cal = (d.year == 2022).to_numpy()
-    test = (d.year >= 2023).to_numpy()
+def encode(d, fit):
+    """Fit numeric scaling and category vocabularies on past projects only."""
     y = np.log(d.actual.to_numpy())
     x = np.column_stack([d.year, np.log(d.mw)])
     avg = x[fit].mean(0)
@@ -85,22 +82,62 @@ def train(d, out):
     c = torch.LongTensor(
         np.array([[vocab[k].get(v, 0) for v in d[k].astype(str)] for k in cats]).T
     )
+    return x, c, y, avg, sd, vocab
+
+
+def fit_network(
+    encoded, fit, validation, seed, lr=0.006, dropout=0.12, epochs=65, log=None
+):
+    x, c, y, _avg, _sd, vocab = encoded
     target = torch.FloatTensor(y[fit, None])
+    torch.manual_seed(seed)
+    model = QuantileNet(list(map(len, vocab.values())), dropout)
+    opt = torch.optim.AdamW(model.parameters(), lr=lr)
+    q = torch.FloatTensor(Q)
+
+    def pinball(err):
+        return torch.maximum(err * q, err * torch.FloatTensor(Q - 1)).mean()
+
+    xt, ct = x[fit], c[fit]
+    for epoch in range(1, epochs + 1):
+        model.train()
+        for ix in torch.randperm(len(target)).split(128):
+            loss = pinball(target[ix] - model(xt[ix], ct[ix]))
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+        model.eval()
+        if log is not None:
+            with torch.no_grad():
+                pred = model(x[validation], c[validation])
+                err = torch.FloatTensor(y[validation, None]) - pred
+                log(
+                    {
+                        "epoch": epoch,
+                        "train_pinball": float(pinball(target - model(xt, ct))),
+                        "validation_pinball": float(pinball(err)),
+                        "validation_mae": float(
+                            np.abs(
+                                np.exp(y[validation]) - np.exp(pred.numpy()[:, 1])
+                            ).mean()
+                        ),
+                    }
+                )
+    return model
+
+
+def train(d, out, callback=None):
+    torch.set_num_threads(1)
+    fit = (d.year <= 2021).to_numpy().copy()
+    cal = (d.year == 2022).to_numpy().copy()
+    test = (d.year >= 2023).to_numpy()
+    encoded = encode(d, fit)
+    x, c, y, avg, sd, vocab = encoded
     predictions = []
     for seed in range(3):
-        torch.manual_seed(seed)
-        model = QuantileNet(list(map(len, vocab.values())))
-        opt = torch.optim.AdamW(model.parameters(), lr=0.006)
-        for _ in range(65):
-            for ix in torch.randperm(len(target)).split(128):
-                err = target[ix] - model(x[fit][ix], c[fit][ix])
-                loss = torch.maximum(
-                    err * torch.FloatTensor(Q), err * torch.FloatTensor(Q - 1)
-                ).mean()
-                opt.zero_grad()
-                loss.backward()
-                opt.step()
-        model.eval()
+        model = fit_network(
+            encoded, fit, cal, seed, log=None if callback is None else callback(seed)
+        )
         torch.save(
             {
                 "state": model.state_dict(),

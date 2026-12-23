@@ -34,3 +34,15 @@ paper:
 	$(PY) -c 'from pypdf import PdfReader; assert len(PdfReader("paper/main.pdf").pages)==11'
 track:
 	$(PY) -m climatefinance.track
+
+.PHONY: experiments wandb wandb-online wandb-report wandb-sweep
+experiments: data
+	$(PY) -m climatefinance.experiments
+wandb:
+	WANDB_MODE=offline $(PY) -m climatefinance.wb
+wandb-online:
+	WANDB_MODE=online $(PY) -m climatefinance.wb
+wandb-report:
+	WANDB_MODE=online $(PY) -m climatefinance.wb_report
+wandb-sweep: data
+	WANDB_MODE=online $(PY) -m climatefinance.wb_sweep

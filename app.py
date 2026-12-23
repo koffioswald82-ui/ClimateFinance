@@ -34,12 +34,55 @@ def solve(limits, priority, method, design):
 
 
 view = st.sidebar.radio(
-    "ClimateFinance", ["Portfolio", "Film", "Interactive globe", "Paper"]
+    "ClimateFinance", ["Portfolio", "Experiments", "Film", "Interactive globe", "Paper"]
 )
 if view != "Portfolio":
     st.title(view)
     st.caption("ClimateFinance  ·  Oswald Jaures KOFFI")
-    if view == "Film":
+    if view == "Experiments":
+        from climatefinance.experiments import ranking
+
+        st.link_button(
+            "Open W&B report",
+            "https://forge.coreweave.com/wandb/koffioswald82-skema-business-school/ClimateFinance/reports/Who-receives-the-green-dollar--VmlldzoxODQ3MDQxNw==",
+        )
+        st.subheader("Which settings held up in 2021?")
+        st.caption(
+            "1,809 training projects through 2020 · 73 validation projects · 3 seeds per setting"
+        )
+        grid = pd.read_csv("results/validation.csv")
+        panel = grid.groupby(
+            ["lr", "dropout", "epoch"], as_index=False
+        ).validation_pinball.mean()
+        panel["Setting"] = panel.apply(
+            lambda r: f"LR {r.lr:g} · dropout {r.dropout:.0%}", axis=1
+        )
+        st.plotly_chart(
+            px.line(
+                panel,
+                x="epoch",
+                y="validation_pinball",
+                color="Setting",
+                labels={"epoch": "Epoch", "validation_pinball": "Mean pinball loss"},
+            )
+        )
+        st.dataframe(ranking(grid), hide_index=True)
+        st.caption(
+            "Lower loss is better. Each row summarizes epoch 65. MAE is in USD million per MW."
+        )
+        st.subheader("Bayesian search")
+        st.dataframe(pd.read_csv("results/bayesian.csv"), hide_index=True)
+        st.subheader("Final evaluation · 2023–24")
+        st.write(
+            "The original models were trained through 2021. The earlier validation experiments did not change these models or the portfolio."
+        )
+        st.dataframe(pd.read_csv("results/metrics.csv"), hide_index=True)
+        st.download_button(
+            "Download all validation curves",
+            Path("results/validation.csv").read_bytes(),
+            "validation.csv",
+        )
+    elif view == "Film":
         film = Path("demo/ClimateFinance.mp4")
         with st.container(width=580):
             st.video(str(film))

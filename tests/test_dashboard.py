@@ -13,6 +13,6 @@ def test_controls():
 
 def test_presentation():
     a = AppTest.from_file("../app.py", default_timeout=60).run()
-    for view in ["Film", "Interactive globe", "Paper"]:
+    for view in ["Experiments", "Film", "Interactive globe", "Paper"]:
         a.sidebar.radio[0].set_value(view).run()
         assert not a.exception and a.title[0].value == view

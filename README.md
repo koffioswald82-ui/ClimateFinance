@@ -3,13 +3,13 @@
 
 Where would a $100 million green fund invest if its mandate rewarded social impact? In this experiment the balanced portfolio sends zero dollars to low-income economies. Requiring a 20% share moves $27.9 million across projects. The difference between the target and the total reallocation reflects changes elsewhere in the portfolio.
 
-[Interactive presentation](demo/ClimateFinance.html) · [24-second video](demo/ClimateFinance.mp4) · [Research paper](paper/main.pdf) · [LinkedIn draft](demo/LinkedIn.md)
+[W&B report](https://forge.coreweave.com/wandb/koffioswald82-skema-business-school/ClimateFinance/reports/Who-receives-the-green-dollar--VmlldzoxODQ3MDQxNw==) · [Experiment workspace](https://forge.coreweave.com/wandb/koffioswald82-skema-business-school/ClimateFinance) · [Interactive presentation](demo/ClimateFinance.html) · [24-second video](demo/ClimateFinance.mp4) · [Research paper](paper/main.pdf)
 
 ![Three scenes from the short film](demo/preview.jpg)
 
 ## Present the experiment
 
-[Download the repository](https://github.com/koffioswald82-ui/ClimateFinance/archive/refs/heads/main.zip) and extract it. Open **demo/ClimateFinance.html** directly in a modern browser. It contains its data and runs offline. It replays computed experiments. Drag the globe, hover over a country, press Space to pause or use the arrow keys to change chapters. Pick a point in Frontier to reveal its exposures. In Mandate switch from 0% to 20%. Restart resets the selections. The silent 24-second MP4 focuses on three charts. [Film.html](demo/Film.html) plays the same short presentation offline. On macOS after setup, double-click **Open ClimateFinance.command** for the Streamlit dashboard. The sidebar opens Portfolio, Film, Interactive globe and Paper.
+[Download the repository](https://github.com/koffioswald82-ui/ClimateFinance/archive/refs/heads/main.zip) and extract it. Open **demo/ClimateFinance.html** directly in a modern browser. It contains its data and runs offline. It replays computed experiments. Drag the globe, hover over a country, press Space to pause or use the arrow keys to change chapters. Pick a point in Frontier to reveal its exposures. In Mandate switch from 0% to 20%. Restart resets the selections. The silent 24-second MP4 focuses on three charts. [Film.html](demo/Film.html) plays the same short presentation offline. On macOS after setup, double-click **Open ClimateFinance.command** for the Streamlit dashboard. The sidebar opens Portfolio, Experiments, Film, Interactive globe and Paper.
 
 For new optimizations use **make app**. Choose a commitment model and change the exposure limits or preferences. The optimizer solves a fresh linear program and evaluates the resulting holdings in three scenarios. The Pareto tab keeps the published comparison fixed. The map uses country boundaries, not project coordinates.
 
@@ -43,6 +43,26 @@ make video
 ```
 
 The lock file captures the tested environment. Other platforms may need compatible wheels. Use Tectonic on PATH or set TECTONIC to the executable path. The first paper and video builds download TeX resources and headless Chromium respectively. Tectonic runs BibTeX. The article reports the archived run, so review its numerical text after changing the data or assumptions. Rebuilding writes into results, paper and demo.
+
+## Experiment tracking
+
+[Who receives the green dollar?](https://forge.coreweave.com/wandb/koffioswald82-skema-business-school/ClimateFinance/reports/Who-receives-the-green-dollar--VmlldzoxODQ3MDQxNw==) is the public W&B report. The [Bayesian sweep](https://forge.coreweave.com/wandb/koffioswald82-skema-business-school/ClimateFinance/sweeps/aq0aj4sp) contains six completed trials. The Streamlit **Experiments** tab reads the same tables offline.
+
+| Study | Fits | Evaluation |
+|---|---:|---|
+| Original ensemble | 3 | Train through 2021, inspect calibration in 2022 and score the ensemble in 2023–24 |
+| Fixed grid | 18 | Three learning rates, two dropout values and three seeds. Train through 2020 and validate on 2021 |
+| Bayesian search | 18 | Six proposals, each averaged over the same three seeds and 2021 cohort |
+
+At epoch 65 the lowest mean pinball loss was 0.1278 on the grid (learning rate 0.002, dropout 12%) and 0.1337 in the Bayesian search. The 73-project validation sample and six proposals limit what can be inferred about the search methods. The original model specification, allocation and paper remain unchanged.
+
+The workspace has 19 initial runs. Three calibration runs and six grid runs replay logged epoch histories. Three evaluation runs summarize the benchmark, six runs record the Bayesian trials and one holds the portfolio simulations. The group means are accompanied by seed-level tables for the grid. The model artifact holds the archived ensemble weights. The evaluation artifact includes derived tables and source checksums.
+
+- Run `make experiments` to retrain the ensemble, check the archived scores and regenerate the fixed grid.
+- Run `make wandb` to record the benchmark, grid and portfolio artifacts locally without a login. MLflow remains separate under `make track`.
+- For your own W&B workspace, run `.venv/bin/wandb login` locally and set `WANDB_ENTITY` and `WANDB_PROJECT` in your shell. Keep credentials outside Git. Set project visibility before sharing.
+- `make wandb-online` uploads the recorded curves, derived metrics, aggregated country and technology errors, and model artifacts. It does not upload the raw datasets. Repeating it creates additional runs.
+- `make wandb-sweep` launches a new six-trial search on the local CPU and writes results/bayesian.csv. Proposals can differ. `make wandb-report` publishes a new report in the chosen project. These commands require internet access and an explicit entity.
 
 ## Research design
 

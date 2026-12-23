@@ -13,3 +13,6 @@ demo/LinkedIn.md
 .env.*
 .streamlit/secrets.toml
 *.pem
+
+wandb/
+.wandb/
