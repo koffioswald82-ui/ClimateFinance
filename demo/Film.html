@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClimateFinance · Oswald Jaures KOFFI</title>
+<style>body{margin:0;color:#14251e;background:white;font:16px Arial;display:grid;justify-items:center}canvas,nav{width:min(100vw,91vh,1080px)}nav{display:flex;align-items:center;gap:14px}input{flex:1;accent-color:#006c50}button{color:#006c50;background:white;border:1px solid #b4c7bf;padding:8px 14px;border-radius:4px}</style>
+<canvas width="1080" height="1080" aria-label="Simulated changes to a 100 million dollar renewable infrastructure portfolio"></canvas>
+<nav><button>Pause</button><input type="range" min="0" max="23.99" step=".01" value="0" aria-label="Time"><button>Restart</button></nav>
+<script>
+const data={"move": 68.96616286735463, "countries": [["Vietnam", 1.1637688657969805, 13.720603710396468], ["China", 11.327118514784933, 22.000000000000004], ["Tanzania", 0.0, 8.0], ["Philippines", 8.0, 0.5335753978055496], ["Tunisia", 8.0, 0.0], ["Turkiye", 9.179112619418111, 0.0]], "policy": [{"floor": 0.0, "realized": 0.0, "reallocated": 0.0, "mean": 0.10061072760080686, "VaR": 0.019846943636921945, "CVaR": 0.06698987983910082, "tonnes": 109266.28614331143, "social": 478.7545010431671}, {"floor": 0.1, "realized": 0.1, "reallocated": 0.1414337053636835, "mean": 0.09908571170492811, "VaR": 0.021729250468903224, "CVaR": 0.06781763392070823, "tonnes": 105220.2467980375, "social": 497.81783244051445}, {"floor": 0.2, "realized": 0.2, "reallocated": 0.27882267003759964, "mean": 0.09637358303248862, "VaR": 0.024732168515892806, "CVaR": 0.06977804251816198, "tonnes": 103809.76374400035, "social": 493.137968842799}, {"floor": 0.3, "realized": 0.3, "reallocated": 0.4093575049207684, "mean": 0.09393589342962821, "VaR": 0.02752486290250973, "CVaR": 0.07211458019542365, "tonnes": 100064.32665083646, "social": 498.0738715243769}, {"floor": 0.4, "realized": 0.39999999999999997, "reallocated": 0.5075929327318042, "mean": 0.09022506551789213, "VaR": 0.030105271227734178, "CVaR": 0.07485617680857573, "tonnes": 97437.73297251549, "social": 496.60125773397425}]},c=document.querySelector('canvas').getContext('2d');
+const ink='#152421',green='#00775a',gray='#50625e',light='#e8eeeb',brown='#b54f27';
+const ease=t=>.5-.5*Math.cos(Math.PI*Math.min(1,Math.max(0,t)));
+function label(s,x,y,size,color=ink,align='left',font='Arial',weight=400){
+ c.fillStyle=color;c.textAlign=align;c.font=weight+' '+size+'px '+font;c.fillText(s,x,y)}
+function rect(x,y,w,h,fill){c.fillStyle=fill;c.fillRect(x,y,w,h)}
+function dot(x,y,r,fill){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=fill;c.fill()}
+function draw(t){
+ rect(0,0,1080,1080,'white');
+ label('ClimateFinance',66,76,32,ink,'left','Georgia',700);label('Oswald Jaures KOFFI',1014,76,26,gray,'right');
+ rect(66,109,948,2,light);rect(66,969,948,2,light);
+ label('World Bank PPI  ·  2024',66,1023,24,gray);label('Portfolio simulation',1014,1023,24,gray,'right');
+ if(t<8){
+ label('One fund, two cost models',66,218,68,ink,'left','Georgia');
+ label('Boosted trees vs. neural ensemble',68,282,34,gray);
+ const p=ease((t-.35)/3.7);
+ for(let i=0;i<100;i++){
+ let x=68+(i%20)*48,y=398+Math.floor(i/20)*59;
+ let a=ease((t-.35-i*.045)/.65);
+ rect(x,y,39,48,light);if(i<Math.round(data.move))rect(x,y+48*(1-a),39,48*a,green)
+ }
+ label('$'+Math.round(data.move)+'m',62,853,127,green,'left','Georgia');
+ label('reallocated across projects',435,838,40);
+ label('Each block represents $1 million.',68,923,29,gray);
+ }else if(t<16){
+ label('Where the money moves',66,214,67,ink,'left','Georgia');
+ label('Selected countries  ·  USD millions',68,277,32,gray);
+ dot(83,367,11,gray); label('Boosted trees',109,377,29,gray);
+ dot(447,367,11,green);label('Neural ensemble',473,377,29,green);
+ for(let v=0;v<=20;v+=5){let x=295+v*28;rect(x,423,2,443,light);label(v,x,916,27,gray,'center')}
+ data.countries.forEach(([s,a,b],i)=>{
+ let y=456+i*75,x=295+28*a,z=295+28*b,h=ease((t-8.3-i*.28)/2.3);
+ label(s,68,y+10,31);rect(x,y-3,(z-x)*h,6,'#a1c9bc');dot(x,y,11,gray);
+ if(h>0){dot(x+(z-x)*h,y,12,green);c.globalAlpha=h;label((b>a?'+':'−')+Math.abs(b-a).toFixed(1),1011,y+10,31,b>a?green:brown,'right');c.globalAlpha=1}
+ });
+ }else{
+ label('A minimum share changes',66,207,65,ink,'left','Georgia');
+ label('who receives funding',66,285,65,ink,'left','Georgia');
+ label('Low-income economies  ·  $100m fund',68,382,32,gray);
+ const step=t<18?0:t<20.5?1:2, row=data.policy[step];
+ const q=ease((t-[16,18,20.5][step])/.7);
+ const amount=step===0?0:10*(step-1+q);
+ label('$'+Math.round(amount)+'m',62,554,127,green,'left','Georgia');
+ rect(68,606,944,48,light);rect(68,606,944*amount/100,48,green);
+ for(let i=1;i<10;i++)rect(68+94.4*i,606,3,48,'white');
+ label('Minimum share',68,785,29,gray);label('Mean return',435,785,29,gray);label('95% CVaR',799,785,29,gray);
+ label((step*10)+'%',68,881,66);label((100*row.mean).toFixed(2)+'%',435,881,66);label((100*row.CVaR).toFixed(2)+'%',799,881,66);
+ }
+}
+const buttons=document.querySelectorAll('button'),seek=document.querySelector('input');
+let pos=0,run=true,exporting=false,start=performance.now();
+function loop(ms){if(exporting)return;if(run){pos=(pos+Math.min(.1,(ms-start)/1000))%24;seek.value=pos;draw(pos)}start=ms;requestAnimationFrame(loop)}
+buttons[0].onclick=()=>{run=!run;buttons[0].textContent=run?'Pause':'Play'};
+buttons[1].onclick=()=>{pos=0;run=true;buttons[0].textContent='Pause'};
+seek.oninput=()=>{pos=+seek.value;run=false;buttons[0].textContent='Play';draw(pos)};
+window.frame=t=>{exporting=true;draw(t)};draw(0);requestAnimationFrame(loop)
+</script></html>

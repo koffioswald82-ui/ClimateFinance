@@ -1,0 +1,157 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClimateFinance · Oswald Jaures KOFFI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#061019;height:100dvh;display:grid;place-items:center}
+canvas{width:min(100vw,177.7778vh);height:auto;touch-action:none;outline:none}
+</style>
+<canvas width="1600" height="900" tabindex="0" aria-label="ClimateFinance interactive study. Space pauses the tour. Left and right change chapters. Drag the globe to rotate it."></canvas>
+<script>
+const D=/*DATA*/;
+const canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),tau=2*Math.PI,rad=tau/360;
+const pale='#f0f7fa',muted='#a3b8c8',aqua='#60f3ce',blue='#89afff',gold='#ffb879',line='#233c4d';
+const sections=['Universe','Prediction','Frontier','Tail risk','Stability','Mandate'];
+const paths=Object.keys(D.paths).sort((a,b)=>['Orderly','Delayed','High warming'].indexOf(a)-['Orderly','Delayed','High warming'].indexOf(b));
+const cart=([lon,lat])=>[Math.cos(lat*rad)*Math.cos(lon*rad),Math.cos(lat*rad)*Math.sin(lon*rad),Math.sin(lat*rad)];
+const land=D.land.map(cart),locations=D.countries.map(v=>cart(v.slice(1,3)));
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),pct=x=>(x*100).toFixed(2)+'%',num=x=>Math.round(x).toLocaleString('en-US');
+const text=(s,x,y,sz=22,col=pale,bold=400,align='left',mono=false)=>{
+ c.font=bold+' '+sz+'px '+(mono?'Menlo,monospace':'Arial,sans-serif');c.textAlign=align;c.fillStyle=col;c.fillText(s,x,y)};
+function stroke(x,y,u,v,col=line,w=1){c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=col;c.lineWidth=w;c.stroke()}
+function circle(x,y,r,col,outline=false,w=1){c.beginPath();c.arc(x,y,r,0,tau);if(outline){c.strokeStyle=col;c.lineWidth=w;c.stroke()}else{c.fillStyle=col;c.fill()}}
+function bar(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+function tag(s,x,y,col=muted){text(s,x,y,17,col,500,'left',true)}
+let hits=[],over=null,drag=null,spin=0,selected=null,scenario=null,floor=null,model=null;
+let now=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,prev=performance.now(),record=false;
+function hit(x,y,w,h,fn,tip){hits.push({x,y,w,h,fn,tip})}
+function button(s,x,y,w,active,fn){
+ c.fillStyle=active?'#17433e':'#102636';c.beginPath();c.roundRect(x,y,w,39,7);c.fill();
+ text(s,x+w/2,y+26,18,active?aqua:muted,600,'center');hit(x,y,w,39,fn)
+}
+function globe(t,index,chapter){
+ const X=364,Y=445,R=287,angle=(38+23*Math.sin(t*.23)+spin)*rad,ct=Math.cos(angle),st=Math.sin(angle),tilt=.25;
+ function project([x,y,z]){
+ const a=x*ct+y*st,h=a*Math.cos(tilt)+z*Math.sin(tilt);
+ return [X+R*(y*ct-x*st),Y+R*(a*Math.sin(tilt)-z*Math.cos(tilt)),h]}
+ let halo=c.createRadialGradient(X,Y,260,X,Y,372);halo.addColorStop(0,'#1d779445');halo.addColorStop(1,'#0a1c2700');circle(X,Y,372,halo);
+ let ocean=c.createRadialGradient(270,263,10,X,Y,R);ocean.addColorStop(0,'#103444');ocean.addColorStop(.9,'#061b2b');ocean.addColorStop(1,'#15455c');circle(X,Y,R,ocean);
+ for(let lat=-75;lat<=75;lat+=15){let last;for(let lon=-180;lon<=180;lon+=4){
+ const p=project(cart([lon,lat]));if(last&&last[2]>0&&p[2]>0)stroke(...last.slice(0,2),p[0],p[1],'#29546977');last=p}}
+ for(let lon=0;lon<360;lon+=15){let last;for(let lat=-90;lat<=90;lat+=4){
+ const p=project(cart([lon,lat]));if(last&&last[2]>0&&p[2]>0)stroke(...last.slice(0,2),p[0],p[1],'#29546977');last=p}}
+ c.fillStyle='#5793a5';for(const pt of land){const [x,y,z]=project(pt);if(z>0)c.fillRect(x,y,1.3+z,1.3+z)}
+ circle(X,Y,R,'#4e8ca1',true,1.4);circle(X,Y,R+10,'#27485a',true);
+ for(let i=0;i<120;i++){let x=Math.sin(i*tau/120),y=Math.cos(i*tau/120),l=i%5?301:307;stroke(X+x*297,Y+y*297,X+x*l,Y+y*l,'#436075')}
+ let labels=[];
+ locations.forEach((v,i)=>{
+ const [x,y,z]=project(v),[name,,,n,low]=D.countries[i],w=D.weights[index][i];
+ if(z<0)return;
+ const active=chapter===0||w>.00001,r=chapter===0?3+Math.sqrt(n)*1.8:active?4+Math.sqrt(w)*30:2.5;
+ const col=chapter===5&&low?gold:active?aqua:'#86aab9';
+ if(active){let phase=(t*.62+i*.17)%1;circle(x,y,r+phase*12,col+Math.floor(150*(1-phase)).toString(16).padStart(2,'0'),true,1.6);circle(x,y,r+2,'#06202e')}
+ circle(x,y,r,col);if(active)circle(x,y,2,'#07212b');
+ const value=chapter===0?n+(n===1?' project':' projects'):(100*w).toFixed(1)+'%';
+ hit(x-r-4,y-r-4,2*r+8,2*r+8,()=>{},name+'   '+value);
+ if(active)labels.push({x,y,name,value,score:chapter===0?n:w+(low&&chapter===5?1:0)})});
+ let used=[];
+ for(const a of labels.sort((a,b)=>b.score-a.score)){
+ const right=a.x>X,ax=right?684:42,ay=clamp(a.y+(a.y<Y?-43:53),190,712);
+ if(used.some(v=>Math.abs(v-ay)<54)||used.length>=4)continue;used.push(ay);
+ stroke(a.x,a.y,ax,ay,'#91bacb',1.2);
+ const L=right?ax-168:ax-6;bar(L,ay-26,176,49,'#061421ea');
+ text(a.name, ax,ay-6,18,pale,600,right?'right':'left');text(a.value,ax,ay+15,17,aqua,500,right?'right':'left')
+ }
+ tag(chapter===0?'PROJECT COUNT   /   WORLD BANK PPI':'CAPITAL WEIGHT   /   '+D.names[index].toUpperCase(),56,776)
+}
+function metric(x,label,value,col=aqua){tag(label,x,345);text(value,x,393,40,col,600)}
+function header(k,title,sub){
+ tag('0'+(k+1)+'   /   '+sections[k].toUpperCase(),752,155,aqua);
+ text(title,750,223,49,pale,600);text(sub,752,273,25,muted)}
+function render(t){
+ hits=[];let k=Math.min(5,Math.floor(t/8)),u=t-8*k;
+ let si=scenario??(k===3?Math.min(2,Math.floor(u/2.67)):0);
+ if(k!==3)si=0;let path=paths[si],series=D.paths[path],p=selected??(k===2?[0,3,4,0][Math.floor(u/2)%4]:0);
+ let f=floor??(u<2?0:u<4?1:2),net=model??(u<4?0:1);
+ let idx=k===5?(f?38+f:0):k===2?p:k===1&&net?38:0;
+ bar(0,0,1600,900,'#061019');stroke(50,97,1550,97);stroke(50,804,1550,804);
+ for(let i=0;i<3;i++)circle(66+i*8,53,15,aqua,true,2);
+ text('ClimateFinance',117,64,32,pale,600);
+ tag('RENEWABLE INFRASTRUCTURE    /    2024',549,60);
+ text('Oswald Jaures KOFFI',1548,62,26,pale,600,'right');
+ globe(t,idx,k);
+ if(k===0){
+ header(k,'Where does $100m go?','A simulated mandate across 38 economies.');
+ metric(752,'PROJECTS','151');metric(1008,'TECHNOLOGIES','4');metric(1270,'COMMITTED','$50.32bn',pale);
+ const a=[['Solar PV',79],['Onshore wind',61],['Small hydro',8],['Biomass',3]];
+ a.forEach(([s,n],i)=>{let y=467+i*60;text(s,752,y,22);bar(944,y-17,496,17,line);bar(944,y-17,496*n/79*clamp((u+.3-i*.12)/1.4),17,i<2?aqua:blue);text(n,1514,y,23,pale,600,'right')});
+ text('Recorded commitments fund projects. Returns are modeled.',752,755,23,muted)
+ }
+ if(k===1){
+ header(k,'Change the cost model.','The balanced allocation moves $69m between projects.');
+ metric(752,'TEST PROJECTS','255');metric(1008,'MAE  /  $m PER MW',net?'0.531':'0.477');metric(1280,'80% COVERAGE',net?'69.8%':'75.3%',gold);
+ button('Boosted trees',752,435,178,!net,()=>model=0);button('Neural ensemble',942,435,201,net,()=>model=1);
+ text('Predicted',752,528,21,muted);text('vs recorded',752,555,21,muted);text('$m / MW',752,582,21,muted);
+ const scale=v=>clamp((Math.log10(v)+1.4)/2.6);
+ const xx=v=>948+550*scale(v),yy=v=>704-208*scale(v);
+ for(let v of [.1,1,10]){stroke(xx(v),495,xx(v),705);text(v,xx(v),729,16,muted,400,'center');text(v,932,yy(v)+5,16,muted,400,'right')}
+ stroke(948,704,1498,496,muted,1.6);
+ for(let a of D.errors)circle(xx(a[0]),yy(a[net+1]),3.5,net?'#9abaffbc':'#61f3cec2');
+ tag('LOG AXES   /   2023–24 HOLDOUT',752,779)
+ }
+ if(k===2){
+ header(k,'Four objectives. One budget.','39 portfolios under the same 8,192 simulated outcomes.');
+ const a=series.points[p];metric(752,'RETURN',pct(a[1]));metric(942,'CVaR 95%',pct(a[0]),gold);
+ metric(1135,'AVOIDED CO₂',(a[2]/1000).toFixed(1)+' kt');metric(1370,'SOCIAL',num(a[3]),blue);
+ for(let v of [7,8,9,10,11]){let y=687-(v-6.5)*53;stroke(819,y,1527,y);text(v+'%',803,y+6,17,muted,400,'right')}
+ for(let v of [6,7,8,9])text(v+'%',828+(v-6)*196,717,17,muted);
+ series.points.forEach(([r,m,a,b,eff],i)=>{
+ const x=828+(r*100-6)*196,y=687-(m*100-6.5)*53,z=a/12500;
+ circle(x,y,z,eff?'#5fedcbad':'#90a4c577');if(i===p){circle(x,y,z+7,gold,true,3);circle(x,y,4,gold)}
+ hit(x-10,y-10,20,20,()=>selected=i,D.names[i]+'   '+pct(m))});
+ tag('RETURN ↑    /    CVaR →    /    MINT = NONDOMINATED',752,776)
+ }
+ if(k===3){
+ header(k,'Follow the loss tail.','Holdings stay fixed as policy and physical shocks change.');
+ let a=series.points[0],frame=Math.min(63,Math.floor(u*32)),bins=series.hist[frame];
+ metric(752,'DRAWS SHOWN',num((frame+1)*128));metric(1008,'FULL MEAN',pct(a[1]));metric(1265,'FULL CVaR 95%',pct(a[0]),gold);
+ paths.forEach((s,i)=>button(s,752+i*216,432,205,i===si,()=>scenario=i));
+ bins.forEach((n,i)=>{let h=n/Math.max(...bins)*178;bar(766+9.4*i,680-h,7.7,h,i-29.5<-(series.var*100)?gold:aqua)});
+ for(let v of [-30,-10,10,30,50])text(v+'%',766+9.4*(v+30),711,18,muted,400,'center');
+ tag('SIMULATED RETURN   /   AMBER ≈ WORST 5%',752,775)
+ }
+ if(k===4){
+ header(k,'Can the optimizer overfit?','Minimum-CVaR portfolios evaluated on fresh draws.');
+ const i=Math.min(2,Math.floor(u/2.5)),a=D.stability[i];
+ metric(752,'DESIGN DRAWS',num([192,384,1536][i]));metric(1008,'DESIGN CVaR',pct(a[0]),blue);metric(1265,'FRESH CVaR',pct(a[1]),gold);
+ D.stability.forEach(([fit,test],j)=>{let y=460+86*j;
+ text(num([192,384,1536][j]),752,y+26,22,j===i?pale:muted);c.globalAlpha=i===j?1:.5;
+ bar(846,y,fit*8900,17,blue);bar(846,y+24,test*8900,17,gold);c.globalAlpha=1});
+ tag('10 SEEDS PER SIZE   /   8,192 EVALUATION DRAWS',752,774)
+ }
+ if(k===5){
+ header(k,'Who receives the capital?','Without a floor, the balanced rule allocates $0 to this group.');
+ const a=D.policy[f];metric(752,'LOW-INCOME SHARE',Math.round(a.realized*100)+'%',gold);metric(1008,'RETURN',pct(a.mean));metric(1265,'CVaR 95%',pct(a.CVaR));
+ tag('MINIMUM ALLOCATION',752,461);D.policy.forEach((a,i)=>button(i*10+'%',752+149*i,488,135,f===i,()=>floor=i));
+ bar(752,574,729,23,line);bar(752,574,729*a.realized,23,gold);
+ text('$'+Math.round(a.realized*100)+'m of $100m',752,660,38,pale,600);
+ text('allocated to low-income economies.',752,699,25,muted);
+ tag('WORLD BANK PPI   /   SIMULATED POLICY TEST',752,778)
+ }
+ if(!record){
+ button(playing?'Pause':'Play',50,831,101,true,()=>playing=!playing);
+ sections.forEach((s,i)=>button(s,174+i*177,831,166,i===k,()=>jump(i)));
+ button('Restart',1252,831,123,false,()=>{jump(0);spin=0;playing=true});button('Full screen',1387,831,160,false,()=>document.fullscreenElement?document.exitFullscreen():canvas.requestFullscreen())
+ }else{text('World Bank PPI   /   Research simulation',52,860,22,muted);text('Oswald Jaures KOFFI     ·     ClimateFinance',1548,860,22,pale,500,'right')}
+ bar(0,895,1600*t/48,5,aqua);
+ if(over&&!record){let h=find(over);canvas.style.cursor=h?'pointer':over.x<720?'grab':'default';if(h?.tip){let x=clamp(over.x,10,1210),y=over.y-50;bar(x,y,365,39,'#142d40');text(h.tip,x+10,y+26,18,pale)}}
+}
+function jump(i){now=((i+6)%6)*8;selected=scenario=model=floor=null;playing=false}
+const find=p=>hits.slice().reverse().find(h=>p.x>=h.x&&p.x<=h.x+h.w&&p.y>=h.y&&p.y<=h.y+h.h);
+function coord(e){let r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*1600/r.width,y:(e.clientY-r.top)*900/r.height}}
+canvas.onpointerdown=e=>{let p=coord(e),h=find(p);if(h){if(p.y<804)playing=false;h.fn();render(now)}else if(p.x<720){drag=p.x;canvas.setPointerCapture(e.pointerId)}};
+canvas.onpointermove=e=>{over=coord(e);if(drag!==null){spin+=(drag-over.x)*.24;drag=over.x}};
+canvas.onpointerup=canvas.onpointercancel=()=>drag=null;canvas.onpointerleave=()=>over=null;
+window.onkeydown=e=>{if(e.code==='Space'){e.preventDefault();playing=!playing}if(e.key==='ArrowRight')jump(Math.floor(now/8)+1);if(e.key==='ArrowLeft')jump(Math.floor(now/8)-1)};
+window.frame=t=>{record=true;render(t)};
+function tick(ms){if(record)return;if(playing)now=(now+Math.min(.1,(ms-prev)/1000))%48;prev=ms;render(now);requestAnimationFrame(tick)}
+requestAnimationFrame(tick);
+</script></html>

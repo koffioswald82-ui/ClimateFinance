@@ -1,0 +1,272 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=26mm,top=25mm,bottom=25mm,headheight=15pt]{geometry}
+\usepackage{booktabs,graphicx,amsmath,microtype}
+\usepackage[hidelinks,pdfauthor={Oswald Jaures KOFFI},pdftitle={Who receives the green dollar?}]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\linespread{1.08}
+\pagestyle{myheadings}
+\markright{\small\sffamily ClimateFinance\qquad /\qquad Renewable infrastructure}
+\newcommand{\nextpage}[1]{\clearpage\section{#1}}
+\newcommand{\fig}[2]{\begin{center}\includegraphics[width=.96\linewidth]{#1.pdf}\\[3pt]
+\begin{minipage}{.96\linewidth}\small #2\end{minipage}\end{center}}
+\newcommand{\cv}{\operatorname{CVaR}}
+\begin{document}
+\thispagestyle{plain}
+{\small\sffamily CLIMATEFINANCE \quad / \quad EMPIRICAL STUDY \quad / \quad 2024 COHORT}\par
+\vspace{8mm}
+{\Huge\bfseries Who receives the green dollar?\par}
+{\large Oswald Jaures KOFFI}\par
+{\Large Commitment forecasts and the allocation of renewable infrastructure capital\par}
+\vspace{6mm}
+\textbf{Abstract.}
+A fund can give extra credit to projects in low-income countries and still invest its entire budget elsewhere. In a simulated USD 100 million mandate, six projects qualify for the highest income-based multiplier. None enters the balanced portfolio. We examine this result using 2,225 renewable infrastructure records from the World Bank's Private Participation in Infrastructure database. The empirical task is to estimate the financing commitment per megawatt. The decision task is to allocate capital under uncertain generation, carbon prices and financial shocks.
+
+Gradient boosting achieves a mean absolute error of USD 0.477 million per MW on 255 later projects. A neural quantile ensemble achieves 0.531 million. Replacing the first estimator with the second reallocates 69\% of the budget. A separate experiment shows how sampling error can reverse the apparent advantage of a portfolio chosen to minimize expected shortfall. These results concern sensitivity to modeling choices. The database supplies no realized investment returns for this exercise.
+
+\section{An investment question with two kinds of evidence}
+Consider a committee choosing between a small hydro plant and a much larger wind project. A financing record tells the committee how much capital was committed. It leaves open how much electricity reached the grid, which generator reduced output, who kept the carbon revenue and whether creditors were paid. Each missing quantity matters to the committee's decision.
+
+We separate the testable prediction from those assumptions. First we forecast the relationship between planned capacity and financing. Then we ask how that relationship changes the ranking of projects under an explicit cash flow model. Finally we hold the ranking rule fixed and change the mandate. The last step distinguishes a preference for a social outcome from a requirement to commit a specified amount of money.
+
+The experiment is retrospective. The 2024 projects define a common opportunity set for comparing rules. No assertion is made that an investor could acquire these stakes at financial close or trade them subsequently.
+
+\nextpage{From financing records to a project universe}
+The World Bank file contains 11,640 records through 2024 \cite{ppi,methods}. We retain solar photovoltaics, onshore wind, small hydro and biomass. Capacity must be expressed in MW. We require positive planned capacity and investment, and match the investment year to the financial closure year. If a surviving identifier occurs more than once, all its rows are removed. This conservative rule avoids allocating capital twice to ambiguous records.
+
+\begin{center}
+\begin{tabular}{lrrl}
+\toprule
+Period & Records & Share & Use \\
+\midrule
+Through 2021 & 1,882 & 84.6\% & Fit prediction models\\
+2022 & 88 & 4.0\% & Estimate forecast uncertainty\\
+2023--24 & 255 & 11.5\% & Measure prediction error\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The final year contributes 151 of the 255 test projects. They span 38 economies and 61,125 MW of planned capacity. Their reported commitments sum to USD 50.32 billion. The size distribution makes the choice of statistical unit consequential.
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Technology & Projects & Committed USD m & Median USD m/MW \\
+\midrule
+Solar PV &79&17,515.19&0.761\\
+Onshore wind &61&32,260.89&0.903\\
+Small hydro &8&218.02&2.072\\
+Biomass &3&327.00&2.400\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+One Chinese record, project 12012, accounts for USD 14.263 billion and 19,000 MW. Its name refers to transmission while its technology field assigns it to wind. A bundled investment of this kind can span assets with different economic lives. We keep the database classification and give each project one vote in the prediction loss. A dollar-weighted loss would give that observation extraordinary influence.
+
+For record $i$ the observed intensity is $K_i=I_i/M_i$, where $I_i$ is current USD millions and $M_i$ is planned MW. Amounts remain nominal. A time covariate can capture some historical movement, although it cannot separate inflation from technology costs or shifts in the countries reporting projects.
+
+The geographic display joins 2022 per capita emissions and country identifiers from Our World in Data \cite{owid} to Natural Earth boundaries \cite{earth}. National emissions per resident say little about the generator displaced at a particular hour. They enter the display only.
+
+\nextpage{Forecasting the commitment per megawatt}
+The target is $y_i=\log K_i$. At prediction time the models receive year, log planned capacity, country, region, income class and technology. Financing amounts, debt, equity and project descriptions are excluded. We standardize the two continuous inputs on the training period. Category dictionaries are frozen at the end of 2021, with a reserved code for unfamiliar values.
+
+\subsection*{Three conditional quantiles}
+For $q\in\{0.1,0.5,0.9\}$ and residual $u=y-f_q(x)$, the training criterion is
+\[
+  \rho_q(u)=\max\{qu,(q-1)u\}.
+\]
+At the median this amounts to half the absolute error on log intensity. Exponentiating the median gives a price per MW in the original units. It does not estimate an arithmetic mean.
+
+A constant predictor returns the three empirical training quantiles. The tree model fits one gradient boosting regression per quantile \cite{friedman}, using 120 trees, a minimum leaf size of 12 and binary indicators for the categorical inputs. We sort its outputs within each observation to correct crossings.
+
+The neural model learns a five-dimensional embedding for each category field. Two hidden layers of width 64 and 32 use SiLU activations, with 12\% dropout after the first. Given three raw outputs $a,b,c$, the ordered estimates are
+\[
+  (b-\log(1+e^a),\ b,\ b+\log(1+e^c)).
+\]
+Three independently initialized networks train for 65 epochs each, using AdamW, step size 0.006 and batches of 128. Their log quantiles are averaged. There is no hyperparameter search on the test years.
+
+\subsection*{A chronological calibration check}
+Following conformalized quantile regression \cite{cqr}, compute the larger of the lower and upper interval violations on each 2022 project. For 88 residuals the correction is the 72nd smallest score, truncated below at zero to allow expansion only. We subtract it from the lower log endpoint and add it to the upper endpoint.
+
+An 80\% interval is a target. Coverage guarantees based on exchangeable observations need not hold when technologies, costs and the country mix change across years. Here that distinction is measurable on the next two cohorts.
+
+\nextpage{Where the errors concentrate}
+\begin{center}
+\begin{tabular}{lrrrrr}
+\toprule
+Estimator & MAE & Pinball & Raw cover & Adjusted & Width \\
+\midrule
+Constant &0.727&0.203&54.5\%&77.6\%&3.409\\
+Boosting &0.477&0.136&75.3\%&75.3\%&1.211\\
+Neural ensemble &0.531&0.155&56.9\%&69.8\%&1.124\\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small Mean absolute error and mean interval width use USD millions per MW. Pinball loss averages all three quantiles on the log scale. Each row uses the same 255 projects.}
+
+\fig{predictions}{\textbf{Figure 1.} Recorded and predicted intensities on logarithmic axes, in USD million per MW. Points below the diagonal have underestimated financing needs.}
+
+The constant interval comes closest to its nominal coverage by spanning nearly three times the width of the tree interval. For boosting the calibration score is nonpositive, so the expansion rule leaves the endpoints unchanged. The neural correction of 0.109 log units raises coverage by about 13 percentage points. It still misses the target by ten points.
+
+The average conceals a reversal. On 91 wind projects, neural MAE is 0.379 against 0.428 for trees. On 150 solar projects the corresponding errors are 0.387 and 0.379. The largest difference comes from eight small hydro projects, where the neural error reaches 2.798 against 0.995. All six biomass records fall outside the calibrated neural intervals. These tiny groups deserve individual engineering review.
+
+We use boosting as the reference after observing this comparison. The reported errors describe the fixed candidates. An additional future cohort would be needed to evaluate a rule that selects a winner after each annual update.
+
+\nextpage{Translating forecasts into cash flows}
+A low estimate of $K$ buys more modeled capacity per dollar. This creates a direct channel from forecast errors to portfolio concentration. We propagate errors by fitting a Student distribution to the 88 calibration residuals $\log K_i-\hat y_i$. The location $b$ has a normal prior with standard deviation 0.25 and mean zero. The scale $s$ has a half-normal prior with scale 0.5. We fix five degrees of freedom.
+
+Two PyMC chains each retain 800 draws after 500 warm-up iterations. For boosting the posterior medians are $b=-0.023$ and $s=0.321$. The central 90\% sample intervals are $[-0.087,0.042]$ and $[0.277,0.373]$. These describe a pooled residual distribution. The poor hydro and biomass performance suggests that pooling may understate uncertainty in those groups.
+
+For each simulated year draw a common pair $(b,s)$ and independent $t_5$ variables $u_i$. Set $K_i^*=\exp[\hat y_i+\operatorname{clip}(b+su_i,-1,1)]$. Clipping limits extreme inverse costs. The table gives all assumed technology coefficients.
+\begin{center}
+\begin{tabular}{lrrrrr}
+\toprule
+Technology & Factor $f$ & Margin $m$ & Avoidance $e$ & Loss $d$ & Units $j$ \\
+\midrule
+Solar &.21&43&.40&.12&3\\
+Wind &.34&39&.43&.20&2\\
+Small hydro &.44&49&.35&.32&4\\
+Biomass &.68&24&.12&.15&6\\
+\bottomrule
+\end{tabular}
+\end{center}
+A country event $H_c$ removes fraction $d$ of generation. Electricity $G$ is in MWh per USD million, margin in USD/MWh and avoided emissions $A$ in tonnes per USD million. With carbon price $P$ in USD per tonne,
+\[
+ G_i=8760 f_i(1-d_i H_c)/K_i^*,\quad A_i=e_i G_i,\qquad
+ r_i=\frac{m_iG_i+0.15 P A_i}{10^6}-0.035+\epsilon_i .
+\]
+The 15\% carbon share and 3.5\% annual charge are assumptions. The shock combines a common $0.055t_5$, a country normal with standard deviation 0.045 and an independent project normal with standard deviation 0.07. This is an unbounded one-year return proxy. It omits debt waterfalls, currency hedges, construction delay and default recovery. The inverse-cost mapping assumes divisible exposure to projects of comparable design.
+
+\nextpage{How the mandate enters the optimization}
+Let $w_i$ be the share of capital allocated to project $i$ and $B=100$ the budget in USD millions. For a simulated return matrix $R$, scenario loss is $L_k=-(Rw)_k$. A positive loss denotes a decline in value. We report the inverse empirical distribution at confidence $\alpha=0.95$ as value at risk. For $N$ equally weighted draws the expected shortfall is \cite{cvar}
+\[
+ C(w)=\min_z\left[z+\frac{1}{N(1-\alpha)}
+              \sum_{k=1}^N\max(L_k-z,0)\right].
+\]
+This expression assigns the appropriate fractional mass to the threshold when a tail contains a noninteger number of draws. Its linear formulation introduces one nonnegative excess variable per scenario.
+
+For each project set $J_i=j_i h_i\,\mathrm{E}[1/K_i^*]$, where $h_i$ takes values 2, 1.5 and 1 in low, lower-middle and upper-middle income economies. Units represent a hypothetical preference for local employment intensity. No job count was observed. For nonnegative preferences $p$ summing to one, solve
+\[
+ \max_w\quad p_1\frac{\bar r^\top w}{0.05}
+ -p_2\frac{C(w)}{0.05}
+ +p_3\frac{\bar A^\top w}{1000}
+ +p_4\frac{J^\top w}{5}.
+\]
+The denominators set exchange rates between objectives. With equal preferences a one percentage point return gain offsets a reduction of 200 tonnes per USD million. This explicit choice is consequential even before the committee adjusts the sliders.
+
+We require full investment, $0\leq w_i\leq\min(0.08,I_i/B)$, country weights at most 22\%, technology weights at most 55\% and an average design return of at least 2.5\%. The observed commitment therefore caps a possible ticket. It never labels a realized payoff. The optional income floor applies to the sum of weights in low-income economies.
+
+CVXPY and HiGHS solve the linear programs. We examine equal preferences, four single-objective rules and 32 Dirichlet draws with all concentration parameters equal to one. A PyPortfolioOpt minimum-variance portfolio and a neural balanced portfolio bring the count to 39. The latter uses independently estimated cost parameters at design time. All 39 face the same evaluation draws.
+
+\nextpage{How much carbon does the social preference cost?}
+\begin{center}
+\begin{tabular}{lrrrrr}
+\toprule
+Design & Mean & VaR & CVaR & kt CO$_2$ & Points\\
+\midrule
+Balanced &10.06&1.98&6.70&109.3&479\\
+Maximum return &10.46&1.72&6.36&122.8&365\\
+Minimum CVaR &9.86&2.20&6.81&110.1&425\\
+Maximum avoidance &9.98&2.11&6.69&125.2&374\\
+Maximum social score &8.68&3.41&7.96&87.1&608\\
+Minimum variance &7.05&4.43&9.25&93.7&327\\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small Orderly scenario, 8,192 fresh draws. Financial columns are percentages of capital. Totals refer to one year on USD 100 million.}
+
+\fig{frontier}{\textbf{Figure 2.} Larger symbols denote more avoided emissions. Circles survive the four-dimensional dominance test. Crosses are dominated by another sampled rule.}
+
+Switching from the maximum-avoidance portfolio to the social extreme sacrifices about 38,100 modeled tonnes for 233 additional points. The resulting exchange rate of 163 tonnes per point is a comparison between two endpoints. It need not describe any marginal change along the frontier.
+
+The balanced solution holds 19 projects across ten economies. Brazil and India each reach the 22\% cap. Solar receives 45.5\%, wind 27.0\%, hydro 18.3\% and biomass 9.2\%. The inverse sum of squared weights corresponds to 14.5 equal positions.
+
+The pymoo dominance test retains 24 of 39 rules. It requires weak improvement in all four coordinates and strict improvement in at least one to eliminate a rule. Overlapping markers in this projection can differ substantially on the two impact coordinates. Neither the finite preference grid nor the simulated ordering identifies the entire frontier.
+
+\nextpage{Stress tests with fixed holdings}
+We use the transition vocabulary of the NGFS scenario portal \cite{ngfs}. The three parameter sets below are our own one-year experiments. They do not reproduce the NGFS pathways. Let $Z$ be standard normal and $D$ an independent jump indicator with probability $q$. The common terminal carbon price is
+\[
+ P=a\exp(\sigma Z-\sigma^2/2)(1+1.5D).
+\]
+\begin{center}
+\begin{tabular}{lrrrrrr}
+\toprule
+Scenario & Anchor $a$ & $\sigma$ & $q$ & Event & Mean & CVaR \\
+\midrule
+Orderly &65&.20&.00&.06&10.06\%&6.70\%\\
+Delayed &32&.42&.18&.09&9.59\%&7.16\%\\
+High warming &12&.25&.00&.19&8.89\%&7.85\%\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\fig{stress}{\textbf{Figure 3.} Simulated carbon prices up to USD 150 per tonne and the upper tail of losses on the balanced holdings. The same random numbers drive all three experiments.}
+
+The delayed scenario has a mean carbon price of USD 40.64 because the jump raises its expectation above the anchor. High warming reduces modeled avoidance from 109,266 to 106,646 tonnes. At the same time the lower carbon price reduces the value of each tonne. Both inputs change, so the 117 basis point decline in mean return cannot be attributed to physical events alone.
+
+A single price for all countries ignores differences in coverage, exemptions and credit eligibility. The World Bank Carbon Pricing Dashboard \cite{pricing} is a reference for replacing this assumption with instrument-specific rules. Physical event probabilities here are identical across countries within a scenario. A site-level study would also require local hazards, for which the Climate Change Knowledge Portal \cite{cckp} is a starting point, and asset-specific damage functions. Neither portal supplied numerical inputs to this experiment.
+
+\nextpage{An optimizer can learn the wrong tail}
+With 384 scenarios the worst 5\% contain only 19.2 observations by weight. A portfolio can look safe by avoiding the particular project losses in those few draws. In the reference run the minimum-CVaR portfolio records 4.51\% on the design sample and 6.81\% on fresh draws. The return-maximizing portfolio records 6.36\% on those same fresh draws.
+
+To separate sampling variability from a change of mandate we repeat the optimization ten times at each of three sample sizes. The fitted cost models and the evaluation panel remain fixed. Each point in Figure 4 averages ten independent design seeds within a sample size.
+\fig{stability}{\textbf{Figure 4.} Mean design and evaluation shortfall at 95\% confidence. Horizontal spacing is categorical. Each seed produces a new portfolio.}
+
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+&\multicolumn{2}{c}{Minimum CVaR}&\multicolumn{2}{c}{Balanced}\\
+Draws & Design & Evaluation & Design & Evaluation\\
+\midrule
+192&1.58\%&6.89\%&1.96\%&6.69\%\\
+384&4.63\%&6.76\%&4.94\%&6.56\%\\
+1,536&5.60\%&6.24\%&5.91\%&6.21\%\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+At 1,536 draws the apparent advantage of minimizing shortfall over balancing the objectives is only visible on the design sample. The evaluation means differ by three basis points in the opposite direction. We would attach little weight to that ranking. Repeated evaluation on one panel leaves uncertainty in the panel itself unmeasured.
+
+The 384-draw default makes interactive exploration inexpensive. For a capital decision the experiment argues for a separate, larger validation run, stability checks on individual tickets and a documented tolerance for reallocation.
+
+\nextpage{What changes the destination of capital?}
+The balanced rule sends 55.0\% to lower-middle income economies and the rest to upper-middle income economies. The six low-income candidates include four small hydro schemes, a wind project in Mozambique and a solar project in Burkina Faso. A high score per MW can be offset by a high estimated commitment per MW.
+
+We impose a minimum aggregate share for these six projects, solve again and evaluate on the same orderly panel. Reallocation is half the sum of absolute changes in weights relative to the unconstrained balanced rule.
+\begin{center}
+\begin{tabular}{rrrrrr}
+\toprule
+Floor & Reallocated & Mean & CVaR & kt CO$_2$ & Points\\
+\midrule
+0\% &0.0\% &10.06\%&6.70\%&109.3&479\\
+10\%&14.1\%&9.91\%&6.78\%&105.2&498\\
+20\%&27.9\%&9.64\%&6.98\%&103.8&493\\
+30\%&40.9\%&9.39\%&7.21\%&100.1&498\\
+40\%&50.8\%&9.02\%&7.49\%&97.4&497\\
+\bottomrule
+\end{tabular}
+\end{center}
+Each floor binds. Moving from 10\% to 20\% doubles the dollars directed to the target group while reducing the composite score by almost five points. A committee that cares about the destination of money can audit a spending floor directly. A committee that cares about employment would need payroll and contracting data.
+
+\subsection*{Replacing the cost model}
+Switching the balanced design from trees to neural estimates moves USD 69.0 million. Under the tree evaluation the neural portfolio earns a modeled 9.70\% against 10.06\% for the tree portfolio. Under the neural evaluation those figures become 17.23\% and 13.26\%. Each model favors the holdings it helped select.
+
+A third calculation substitutes recorded commitments per MW for both cost forecasts and removes residual cost noise. The neural portfolio now earns 10.01\% against 8.80\% for trees. The cash margin and generation assumptions still apply. This check exposes sensitivity to the denominator without supplying evidence of realized performance.
+
+The most useful decision from this experiment is a due diligence priority. Check the cost perimeter of the largest bundled projects, obtain engineering estimates for the thinly sampled technologies and specify the distributional requirement in dollars before interpreting fractional differences in simulated returns.
+
+\clearpage
+\section*{Reproduction notes}
+\textbf{Oswald Jaures KOFFI}\quad ClimateFinance research project
+
+The project archive contains the financing and emissions snapshots, file hashes, fitted neural weights, posterior draws, design weights and evaluation tables. The Python environment is pinned in \texttt{requirements.lock}. The study uses design seed 10, evaluation seed 101 and preference seed 16. Stability runs span seeds 10 through 19. Evaluation uses 8,192 draws per scenario. The two posterior chains provide an exploratory fit; additional chains and prior checks would be appropriate before deployment.
+
+Run \texttt{make study} to rebuild the tables and figures, then \texttt{make paper} to compile with Tectonic and BibTeX. The manuscript reports the bundled run. Sampling and solver differences can affect the final decimals and tied allocations. The interactive display uses the same archived weights.
+
+\begingroup
+\small
+\setlength{\parskip}{2pt}
+\bibliographystyle{plain}
+\bibliography{references}
+\endgroup
+\end{document}

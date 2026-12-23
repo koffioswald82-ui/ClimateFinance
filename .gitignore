@@ -1,0 +1,15 @@
+.venv/
+.cache/
+.ruff_cache/
+.pytest_cache/
+mlruns/
+__pycache__/
+*.log
+.DS_Store
+data/ppi.dta
+data/owid.csv
+demo/LinkedIn.md
+.env
+.env.*
+.streamlit/secrets.toml
+*.pem
