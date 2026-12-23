@@ -22,7 +22,7 @@
 \textbf{Abstract.}
 A fund can give extra credit to projects in low-income countries and still invest its entire budget elsewhere. In a simulated USD 100 million mandate, six projects qualify for the highest income-based multiplier. None enters the balanced portfolio. We examine this result using 2,225 renewable infrastructure records from the World Bank's Private Participation in Infrastructure database. The empirical task is to estimate the financing commitment per megawatt. The decision task is to allocate capital under uncertain generation, carbon prices and financial shocks.
 
-Gradient boosting achieves a mean absolute error of USD 0.477 million per MW on 255 later projects. A neural quantile ensemble achieves 0.531 million. Replacing the first estimator with the second reallocates 69\% of the budget. A separate experiment shows how sampling error can reverse the apparent advantage of a portfolio chosen to minimize expected shortfall. These results concern sensitivity to modeling choices. The database supplies no realized investment returns for this exercise.
+Gradient boosting achieves a mean absolute error of USD 0.477 million per MW on 255 later projects. A neural quantile ensemble achieves 0.531 million. Replacing the first estimator with the second reallocates 69\% of the budget. Trees have lower error in four annual tests. The neural model has lower error in four of six tests that exclude entire regions from training. These results concern sensitivity to modeling choices. The database supplies no realized investment returns for this exercise.
 
 \section{An investment question with two kinds of evidence}
 Consider a committee choosing between a small hydro plant and a much larger wind project. A financing record tells the committee how much capital was committed. It leaves open how much electricity reached the grid, which generator reduced output, who kept the carbon revenue and whether creditors were paid. Each missing quantity matters to the committee's decision.
@@ -112,6 +112,28 @@ The average conceals a reversal. On 91 wind projects, neural MAE is 0.379 agains
 
 We use boosting as the reference after observing this comparison. The reported errors describe the fixed candidates. An additional future cohort would be needed to evaluate a rule that selects a winner after each annual update.
 
+\nextpage{Model Selection, Distribution Shift and Decision Sensitivity}
+A fund entering a new region loses some of the information its cost model used at home. In particular, a new country code carries no learned cost history. A fund that keeps lending in familiar markets faces a different question. How well do old observations predict the next financing cohort?
+
+We match the validation design to each decision \cite{blocks}. For test year $t$, we fit through $t-2$ and calibrate intervals on $t-1$. For regional entry, we train through 2021, calibrate on 2022 and exclude the target region and its economies from both fitting and calibration. Each region contributes only its 2023--24 projects to evaluation. We rebuild category dictionaries and scaling in each fold. All architecture and training settings stay fixed.
+
+\begin{center}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+& &\multicolumn{2}{c}{MAE, USD m/MW}&\multicolumn{2}{c}{80\% coverage}\\
+Held out & $n$ & Trees & Neural & Trees & Neural\\
+\midrule
+\input{transfer.tex}
+\end{tabular}
+\end{center}
+
+Trees have lower MAE in every annual fold. The neural model wins four regional comparisons, yet larger errors elsewhere offset those gains. Each project receives equal weight. The pooled regional gap (neural minus trees) is 0.007. Resampling the 51 economies together with all their projects 10,000 times gives a paired 95\% percentile interval of $[-0.071,0.156]$ with fitted models fixed. The evidence leaves the ranking uncertain.
+
+\textbf{Update or replace?} A shift toward wind changes how much the advantage in Section~4 matters. A fall in equipment prices within a technology could instead make old cost estimates stale. First try updating the existing model. On the same 151 projects in 2024, extending training from 2021 through 2022 reduces tree MAE from 0.438 to 0.406 and neural MAE from 0.507 to 0.448. Neither result identifies the cause of the change.
+
+South Asia illustrates the limits of switching. A lower neural MAE still leaves nearly half the observations outside its interval. Before replacing the incumbent, obtain local cost estimates, recalibrate and test on a later cohort. Then compare both portfolios under common assumptions (Section~10). These are retrospective checks. The annual and regional panels overlap, and the 2021 cohort also informed a separate hyperparameter study.
+
 \nextpage{Translating forecasts into cash flows}
 A low estimate of $K$ buys more modeled capacity per dollar. This creates a direct channel from forecast errors to portfolio concentration. We propagate errors by fitting a Student distribution to the 88 calibration residuals $\log K_i-\hat y_i$. The location $b$ has a normal prior with standard deviation 0.25 and mean zero. The scale $s$ has a half-normal prior with scale 0.5. We fix five degrees of freedom.
 
@@ -183,7 +205,7 @@ The balanced solution holds 19 projects across ten economies. Brazil and India e
 
 The pymoo dominance test retains 24 of 39 rules. It requires weak improvement in all four coordinates and strict improvement in at least one to eliminate a rule. Overlapping markers in this projection can differ substantially on the two impact coordinates. Neither the finite preference grid nor the simulated ordering identifies the entire frontier.
 
-\nextpage{Stress tests with fixed holdings}
+\nextpage{Stress tests and estimation of tail risk}
 We use the transition vocabulary of the NGFS scenario portal \cite{ngfs}. The three parameter sets below are our own one-year experiments. They do not reproduce the NGFS pathways. Let $Z$ be standard normal and $D$ an independent jump indicator with probability $q$. The common terminal carbon price is
 \[
  P=a\exp(\sigma Z-\sigma^2/2)(1+1.5D).
@@ -202,32 +224,12 @@ High warming &12&.25&.00&.19&8.89\%&7.85\%\\
 
 \fig{stress}{\textbf{Figure 3.} Simulated carbon prices up to USD 150 per tonne and the upper tail of losses on the balanced holdings. The same random numbers drive all three experiments.}
 
-The delayed scenario has a mean carbon price of USD 40.64 because the jump raises its expectation above the anchor. High warming reduces modeled avoidance from 109,266 to 106,646 tonnes. At the same time the lower carbon price reduces the value of each tonne. Both inputs change, so the 117 basis point decline in mean return cannot be attributed to physical events alone.
+The jump lifts the delayed scenario's expected price to USD 40.64. High warming reduces avoidance from 109,266 to 106,646 tonnes. Price and physical exposure change together. Neither the Carbon Pricing Dashboard \cite{pricing} nor the Climate Change Knowledge Portal \cite{cckp} supplied these parameters. A site study would require local hazards, damage functions and instrument-specific eligibility.
 
-A single price for all countries ignores differences in coverage, exemptions and credit eligibility. The World Bank Carbon Pricing Dashboard \cite{pricing} is a reference for replacing this assumption with instrument-specific rules. Physical event probabilities here are identical across countries within a scenario. A site-level study would also require local hazards, for which the Climate Change Knowledge Portal \cite{cckp} is a starting point, and asset-specific damage functions. Neither portal supplied numerical inputs to this experiment.
+\subsection*{Can the optimizer learn the wrong tail?}
+With 384 draws the worst 5\% contain only 19.2 observations by weight. A portfolio can appear safe by avoiding the particular losses in those draws. The minimum-CVaR portfolio records 4.51\% on the design sample and 6.81\% on fresh draws. The return-maximizing portfolio records 6.36\% on those same fresh draws.
 
-\nextpage{An optimizer can learn the wrong tail}
-With 384 scenarios the worst 5\% contain only 19.2 observations by weight. A portfolio can look safe by avoiding the particular project losses in those few draws. In the reference run the minimum-CVaR portfolio records 4.51\% on the design sample and 6.81\% on fresh draws. The return-maximizing portfolio records 6.36\% on those same fresh draws.
-
-To separate sampling variability from a change of mandate we repeat the optimization ten times at each of three sample sizes. The fitted cost models and the evaluation panel remain fixed. Each point in Figure 4 averages ten independent design seeds within a sample size.
-\fig{stability}{\textbf{Figure 4.} Mean design and evaluation shortfall at 95\% confidence. Horizontal spacing is categorical. Each seed produces a new portfolio.}
-
-\begin{center}
-\begin{tabular}{rrrrr}
-\toprule
-&\multicolumn{2}{c}{Minimum CVaR}&\multicolumn{2}{c}{Balanced}\\
-Draws & Design & Evaluation & Design & Evaluation\\
-\midrule
-192&1.58\%&6.89\%&1.96\%&6.69\%\\
-384&4.63\%&6.76\%&4.94\%&6.56\%\\
-1,536&5.60\%&6.24\%&5.91\%&6.21\%\\
-\bottomrule
-\end{tabular}
-\end{center}
-
-At 1,536 draws the apparent advantage of minimizing shortfall over balancing the objectives is only visible on the design sample. The evaluation means differ by three basis points in the opposite direction. We would attach little weight to that ranking. Repeated evaluation on one panel leaves uncertainty in the panel itself unmeasured.
-
-The 384-draw default makes interactive exploration inexpensive. For a capital decision the experiment argues for a separate, larger validation run, stability checks on individual tickets and a documented tolerance for reallocation.
+Across ten design seeds, increasing the sample from 192 to 1,536 draws narrows the average minimum-CVaR gap from 5.31 to 0.64 percentage points. At 1,536 draws the minimum-CVaR and balanced portfolios average 6.24\% and 6.21\% on the common evaluation panel. Three basis points carry little weight given the sampling variation and reliance on a single evaluation panel.
 
 \nextpage{What changes the destination of capital?}
 The balanced rule sends 55.0\% to lower-middle income economies and the rest to upper-middle income economies. The six low-income candidates include four small hydro schemes, a wind project in Mozambique and a solar project in Burkina Faso. A high score per MW can be offset by a high estimated commitment per MW.
@@ -248,20 +250,22 @@ Floor & Reallocated & Mean & CVaR & kt CO$_2$ & Points\\
 \end{center}
 Each floor binds. Moving from 10\% to 20\% doubles the dollars directed to the target group while reducing the composite score by almost five points. A committee that cares about the destination of money can audit a spending floor directly. A committee that cares about employment would need payroll and contracting data.
 
-\subsection*{Replacing the cost model}
-Switching the balanced design from trees to neural estimates moves USD 69.0 million. Under the tree evaluation the neural portfolio earns a modeled 9.70\% against 10.06\% for the tree portfolio. Under the neural evaluation those figures become 17.23\% and 13.26\%. Each model favors the holdings it helped select.
+\subsection*{What actually moves USD 69 million?}
+Prediction accuracy and the decision it informs deserve separate checks \cite{spo}. We keep the original mandate, 384 draws and seed fixed. Relative to the tree allocation, replacing only the median cost estimates moves USD 64.35 million. Replacing only the fitted error distribution moves USD 12.02 million. Replacing both moves USD 68.97 million. These effects overlap because each change triggers a new constrained optimization.
 
-A third calculation substitutes recorded commitments per MW for both cost forecasts and removes residual cost noise. The neural portfolio now earns 10.01\% against 8.80\% for trees. The cash margin and generation assumptions still apply. This check exposes sensitivity to the denominator without supplying evidence of realized performance.
+Consider the 7.6 MW Tanzanian hydro expansion (PPI 11879). The neural estimate of USD 1.05 million per MW buys over twice the modeled capacity per dollar of the tree estimate of 2.27. Its allocation rises from zero to the USD 8 million cap. The recorded commitment was USD 15 million, or 1.97 per MW. Here the apparent bargain warrants scrutiny.
 
-The most useful decision from this experiment is a due diligence priority. Check the cost perimeter of the largest bundled projects, obtain engineering estimates for the thinly sampled technologies and specify the distributional requirement in dollars before interpreting fractional differences in simulated returns.
+Each model favors its own holdings on simulated return. Under tree assumptions the tree portfolio earns 10.06\% against 9.70\% for the neural one. Neural assumptions reverse the ranking (13.26\% versus 17.23\%). Substituting recorded commitments and removing cost noise gives 8.80\% versus 10.01\%. Cash flows remain hypothetical throughout. The USD 69 million measures disagreement about where to invest. It says nothing about realized profits.
+
+A committee could require the alternative to reduce errors on recent local projects, maintain interval coverage and improve the chosen objectives after allowing for the cost of changing commitments. If the ranking depends on whose forecasts supply the cash flows, the first step is to verify the projects with the largest proposed changes.
 
 \clearpage
 \section*{Reproduction notes}
 \textbf{Oswald Jaures KOFFI}\quad ClimateFinance research project
 
-The project archive contains the financing and emissions snapshots, file hashes, fitted neural weights, posterior draws, design weights and evaluation tables. The Python environment is pinned in \texttt{requirements.lock}. The study uses design seed 10, evaluation seed 101 and preference seed 16. Stability runs span seeds 10 through 19. Evaluation uses 8,192 draws per scenario. The two posterior chains provide an exploratory fit; additional chains and prior checks would be appropriate before deployment.
+Run \texttt{make data} to fetch and verify the source files. The repository includes neural weights, posterior draws, design weights and evaluation tables. The Python environment is pinned in \texttt{requirements.lock}. The study uses design seed 10, evaluation seed 101 and preference seed 16. Stability runs span seeds 10 through 19. Evaluation uses 8,192 draws per scenario. The two posterior chains provide an exploratory fit. Additional chains and prior checks would be appropriate before deployment.
 
-Run \texttt{make study} to rebuild the tables and figures, then \texttt{make paper} to compile with Tectonic and BibTeX. The manuscript reports the bundled run. Sampling and solver differences can affect the final decimals and tied allocations. The interactive display uses the same archived weights.
+Run \texttt{make study} to rebuild the tables and figures, then \texttt{make paper} to compile with Tectonic and BibTeX. The manuscript reports the bundled run. Sampling and solver differences can affect the final decimals and tied allocations. The transfer experiment uses bootstrap seed 73. The paired intervals condition on the fitted models and do not include training uncertainty.
 
 \begingroup
 \small

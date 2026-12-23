@@ -66,6 +66,14 @@ The workspace has 19 initial runs. Three calibration runs and six grid runs repl
 - `make wandb-online` uploads the recorded curves, derived metrics, aggregated country and technology errors, and model artifacts. It does not upload the raw datasets. Repeating it creates additional runs.
 - `make wandb-sweep` launches a new six-trial search on the local CPU and writes results/bayesian.csv. Proposals can differ. `make wandb-report` publishes a new report in the chosen project. These commands require internet access and an explicit entity.
 
+## When should the fund switch models?
+
+Sections 5 and 10 of the paper compare annual updates, entry into unfamiliar regions and the effect of replacing different parts of the cost model. Run `make data` followed by `source env.sh && python -m climatefinance.transfer` from the repository root. The validation run refits the published model specifications in ten folds.
+
+- [Validation scores](results/transfer.csv) and [paired forecasts](results/transfer_predictions.csv) cover four annual cohorts and six excluded regions. Training ends two years before the annual test, leaving one year for calibration. Regional tests exclude the entire region and its economies from both training and calibration. The two panels overlap. Pool within each axis only.
+- Each error gap is neural minus tree MAE in USD million per MW. The two bounds are percentiles of 10,000 paired country resamples with fixed predictions. Small regional samples, especially two economies in MENA, limit inference. These diagnostics cannot establish a causal shift in technology costs.
+- [Model swaps](results/model_swaps.csv) hold the mandate and random draws constant. Switching medians moves $64.35m. Switching residual distributions moves $12.02m. The full switch moves $68.97m. These counterfactuals overlap. They measure changes in allocation, not realized gains.
+
 ## Research design
 
 - **learn.py** filters 11,640 World Bank records to 2,225 unique eligible projects. Fit through 2021, calibrate on 2022 and score on 2023–24. The 255 test projects include all 151 portfolio candidates. Inputs exclude financing amounts. Three PyTorch models produce ordered quantiles of log commitment per MW. Gradient boosting has the lowest aggregate test error. The 80% intervals under-cover, particularly on biomass.

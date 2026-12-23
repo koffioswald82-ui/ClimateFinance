@@ -17,6 +17,7 @@ study: data
 	$(PY) -m climatefinance.learn
 	$(PY) -m climatefinance.study
 	$(PY) -m climatefinance.robustness
+	$(PY) -m climatefinance.transfer
 	$(PY) paper/figures.py
 	$(PY) demo/build.py
 test:
@@ -30,6 +31,7 @@ video: demo
 	$(PY) demo/render.py
 	$(PY) demo/render.py --video
 paper:
+	$(PY) paper/transfer_table.py
 	cd paper && "$(TECTONIC)" main.tex
 	$(PY) -c 'from pypdf import PdfReader; assert len(PdfReader("paper/main.pdf").pages)==11'
 track:

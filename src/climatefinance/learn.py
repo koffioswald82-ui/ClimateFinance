@@ -126,11 +126,9 @@ def fit_network(
     return model
 
 
-def train(d, out, callback=None):
+def forecast(d, fit, cal, out=None, callback=None):
+    """Use the same frozen training recipe for every validation fold."""
     torch.set_num_threads(1)
-    fit = (d.year <= 2021).to_numpy().copy()
-    cal = (d.year == 2022).to_numpy().copy()
-    test = (d.year >= 2023).to_numpy()
     encoded = encode(d, fit)
     x, c, y, avg, sd, vocab = encoded
     predictions = []
@@ -138,15 +136,16 @@ def train(d, out, callback=None):
         model = fit_network(
             encoded, fit, cal, seed, log=None if callback is None else callback(seed)
         )
-        torch.save(
-            {
-                "state": model.state_dict(),
-                "vocab": vocab,
-                "mean": avg.tolist(),
-                "sd": sd.tolist(),
-            },
-            out / f"net{seed}.pt",
-        )
+        if out is not None:
+            torch.save(
+                {
+                    "state": model.state_dict(),
+                    "vocab": vocab,
+                    "mean": avg.tolist(),
+                    "sd": sd.tolist(),
+                },
+                out / f"net{seed}.pt",
+            )
         predictions.append(model(x, c).detach().numpy())
     features = np.column_stack(
         [x.numpy()]
@@ -167,14 +166,26 @@ def train(d, out, callback=None):
         ],
         1,
     )
+    return {
+        "Constant": np.tile(np.quantile(y[fit], Q), (len(y), 1)),
+        "Boosting": np.sort(tree, axis=1),
+        "Neural": np.mean(predictions, axis=0),
+    }
+
+
+def correction(p, y, cal):
+    scores = np.maximum(p[cal, 0] - y[cal], y[cal] - p[cal, 2])
+    return max(0, np.sort(scores)[int(np.ceil(0.8 * (len(scores) + 1))) - 1])
+
+
+def train(d, out, callback=None):
+    fit = (d.year <= 2021).to_numpy().copy()
+    cal = (d.year == 2022).to_numpy().copy()
+    test = (d.year >= 2023).to_numpy()
+    y = np.log(d.actual.to_numpy())
     rows = []
-    for name, p in [
-        ("Constant", np.tile(np.quantile(y[fit], Q), (len(y), 1))),
-        ("Boosting", np.sort(tree, axis=1)),
-        ("Neural", np.mean(predictions, axis=0)),
-    ]:
-        scores = np.maximum(p[cal, 0] - y[cal], y[cal] - p[cal, 2])
-        delta = max(0, np.sort(scores)[int(np.ceil(0.8 * (len(scores) + 1))) - 1])
+    for name, p in forecast(d, fit, cal, out, callback).items():
+        delta = correction(p, y, cal)
         lo, mid, hi = p.T
         err = y[test, None] - p[test]
         rows.append(
