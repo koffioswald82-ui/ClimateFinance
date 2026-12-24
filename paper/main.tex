@@ -20,18 +20,18 @@
 {\Large Commitment forecasts and the allocation of renewable infrastructure capital\par}
 \vspace{6mm}
 \textbf{Abstract.}
-A fund can give extra credit to projects in low-income countries and still invest its entire budget elsewhere. In a simulated USD 100 million mandate, six projects qualify for the highest income-based multiplier. None enters the balanced portfolio. We examine this result using 2,225 renewable infrastructure records from the World Bank's Private Participation in Infrastructure database. The empirical task is to estimate the financing commitment per megawatt. The decision task is to allocate capital under uncertain generation, carbon prices and financial shocks.
+How much of a renewable energy portfolio depends on the model used to estimate financing needs? We study 2,225 projects in the World Bank's Private Participation in Infrastructure database. We fit gradient-boosted trees and an ensemble of three neural networks to predict financing commitments per megawatt. On 255 projects that reached financial close in 2023--24, mean absolute error was USD 0.477 million per MW for the trees and USD 0.531 million for the ensemble.
 
-Gradient boosting achieves a mean absolute error of USD 0.477 million per MW on 255 later projects. A neural quantile ensemble achieves 0.531 million. Replacing the first estimator with the second reallocates 69\% of the budget. Trees have lower error in four annual tests. The neural model has lower error in four of six tests that exclude entire regions from training. These results concern sensitivity to modeling choices. The database supplies no realized investment returns for this exercise.
+We then allocate a hypothetical USD 100 million across 151 eligible projects in 38 economies. Switching from trees to neural networks reallocates USD 68.97 million under the same mandate. In a separate experiment, we retain the trees and require at least 20\% of capital to go to low-income economies. This reallocates USD 27.88 million. The comparison measures how far a change in forecasts can move a funding decision. Realized returns are unavailable.
 
-\section{An investment question with two kinds of evidence}
-Consider a committee choosing between a small hydro plant and a much larger wind project. A financing record tells the committee how much capital was committed. It leaves open how much electricity reached the grid, which generator reduced output, who kept the carbon revenue and whether creditors were paid. Each missing quantity matters to the committee's decision.
+\section{Financing estimates and project selection}
+The Rift Valley Energy expansion in Tanzania illustrates a difficulty in comparing projects before financial close. The developer planned 7.6 MW of additional hydropower capacity. Our two models put the financing required for that expansion at roughly USD 17 million and USD 8 million. For a fund allocating capital partly on the basis of expected emissions avoided per dollar, the lower estimate more than doubles the project's apparent contribution on that measure, holding generation and displacement rates fixed.
 
-We separate the testable prediction from those assumptions. First we forecast the relationship between planned capacity and financing. Then we ask how that relationship changes the ranking of projects under an explicit cash flow model. Finally we hold the ranking rule fixed and change the mandate. The last step distinguishes a preference for a social outcome from a requirement to commit a specified amount of money.
+The World Bank records a commitment of USD 15 million for the expansion. We can therefore check the forecasts against a recorded amount. Estimating what an investor would earn requires further assumptions about electricity sales, carbon revenue and losses during disruptions. Section~6 sets out the assumptions used for all 151 projects.
 
-The experiment is retrospective. The 2024 projects define a common opportunity set for comparing rules. No assertion is made that an investor could acquire these stakes at financial close or trade them subsequently.
+We use the 2024 cohort retrospectively. Each project competes for capital under the same country, technology and project limits. The experiment asks how the proposed allocations change under alternative forecasts and mandates. It assumes divisible stakes and leaves open whether an investor could have acquired them at financial close.
 
-\nextpage{From financing records to a project universe}
+\nextpage{Sample construction and commitment data}
 The World Bank file contains 11,640 records through 2024 \cite{ppi,methods}. We retain solar photovoltaics, onshore wind, small hydro and biomass. Capacity must be expressed in MW. We require positive planned capacity and investment, and match the investment year to the financial closure year. If a surviving identifier occurs more than once, all its rows are removed. This conservative rule avoids allocating capital twice to ambiguous records.
 
 \begin{center}
@@ -75,7 +75,7 @@ For $q\in\{0.1,0.5,0.9\}$ and residual $u=y-f_q(x)$, the training criterion is
 \[
   \rho_q(u)=\max\{qu,(q-1)u\}.
 \]
-At the median this amounts to half the absolute error on log intensity. Exponentiating the median gives a price per MW in the original units. It does not estimate an arithmetic mean.
+At the median this amounts to half the absolute error on log intensity. Exponentiating the median gives a median commitment per MW in the original units. It does not estimate an arithmetic mean.
 
 A constant predictor returns the three empirical training quantiles. The tree model fits one gradient boosting regression per quantile \cite{friedman}, using 120 trees, a minimum leaf size of 12 and binary indicators for the categorical inputs. We sort its outputs within each observation to correct crossings.
 
@@ -108,12 +108,12 @@ Neural ensemble &0.531&0.155&56.9\%&69.8\%&1.124\\
 
 The constant interval comes closest to its nominal coverage by spanning nearly three times the width of the tree interval. For boosting the calibration score is nonpositive, so the expansion rule leaves the endpoints unchanged. The neural correction of 0.109 log units raises coverage by about 13 percentage points. It still misses the target by ten points.
 
-The average conceals a reversal. On 91 wind projects, neural MAE is 0.379 against 0.428 for trees. On 150 solar projects the corresponding errors are 0.387 and 0.379. The largest difference comes from eight small hydro projects, where the neural error reaches 2.798 against 0.995. All six biomass records fall outside the calibrated neural intervals. These tiny groups deserve individual engineering review.
+On 91 wind projects, neural MAE is 0.379 against 0.428 for trees. On 150 solar projects the corresponding errors are 0.387 and 0.379. The largest difference comes from eight small hydro projects, where the neural error reaches 2.798 against 0.995. All six biomass records fall outside the calibrated neural intervals. With only 14 hydro and biomass observations, sector averages are sensitive to individual projects.
 
 We use boosting as the reference after observing this comparison. The reported errors describe the fixed candidates. An additional future cohort would be needed to evaluate a rule that selects a winner after each annual update.
 
-\nextpage{Model Selection, Distribution Shift and Decision Sensitivity}
-A fund entering a new region loses some of the information its cost model used at home. In particular, a new country code carries no learned cost history. A fund that keeps lending in familiar markets faces a different question. How well do old observations predict the next financing cohort?
+\nextpage{Forecasts for later years and unfamiliar regions}
+The annual tests allow the model to draw on earlier projects in the same economy. A fund entering an unfamiliar region may have no such records. We therefore repeat the comparison after withholding a region's entire history.
 
 We match the validation design to each decision \cite{blocks}. For test year $t$, we fit through $t-2$ and calibrate intervals on $t-1$. For regional entry, we train through 2021, calibrate on 2022 and exclude the target region and its economies from both fitting and calibration. Each region contributes only its 2023--24 projects to evaluation. We rebuild category dictionaries and scaling in each fold. All architecture and training settings stay fixed.
 
@@ -128,11 +128,11 @@ Held out & $n$ & Trees & Neural & Trees & Neural\\
 \end{tabular}
 \end{center}
 
-Trees have lower MAE in every annual fold. The neural model wins four regional comparisons, yet larger errors elsewhere offset those gains. Each project receives equal weight. The pooled regional gap (neural minus trees) is 0.007. Resampling the 51 economies together with all their projects 10,000 times gives a paired 95\% percentile interval of $[-0.071,0.156]$ with fitted models fixed. The evidence leaves the ranking uncertain.
+Trees have lower mean absolute error (MAE) in all four years. The ensemble has lower MAE in four regions, but the size of the errors matters. In Europe and Central Asia the ensemble adds USD 0.203 million per MW of error across 46 projects. Its advantage of 0.136 in the Middle East and North Africa applies to just six. Pooled across projects, the ensemble's MAE exceeds that of trees by 0.007. Resampling the 51 economies with their projects 10,000 times gives a paired 95\% percentile interval of $[-0.071,0.156]$ for this gap, conditional on the fitted models.
 
-\textbf{Update or replace?} A shift toward wind changes how much the advantage in Section~4 matters. A fall in equipment prices within a technology could instead make old cost estimates stale. First try updating the existing model. On the same 151 projects in 2024, extending training from 2021 through 2022 reduces tree MAE from 0.438 to 0.406 and neural MAE from 0.507 to 0.448. Neither result identifies the cause of the change.
+\textbf{Updating the training sample.} On the same 151 projects in 2024, extending training through 2022 reduces tree MAE from 0.438 to 0.406 and neural MAE from 0.507 to 0.448. Both models benefit from the extra year. The test cannot distinguish a change in technology costs from a change in the mix of projects.
 
-South Asia illustrates the limits of switching. A lower neural MAE still leaves nearly half the observations outside its interval. Before replacing the incumbent, obtain local cost estimates, recalibrate and test on a later cohort. Then compare both portfolios under common assumptions (Section~10). These are retrospective checks. The annual and regional panels overlap, and the 2021 cohort also informed a separate hyperparameter study.
+In South Asia the ensemble reduces MAE, yet its nominal 80\% interval covers only 14 of 26 commitments. A switch on the basis of MAE alone would leave considerable uncertainty about local financing needs. The annual and regional panels overlap, and the 2021 cohort also informed a separate hyperparameter study.
 
 \nextpage{Translating forecasts into cash flows}
 A low estimate of $K$ buys more modeled capacity per dollar. This creates a direct channel from forecast errors to portfolio concentration. We propagate errors by fitting a Student distribution to the 88 calibration residuals $\log K_i-\hat y_i$. The location $b$ has a normal prior with standard deviation 0.25 and mean zero. The scale $s$ has a half-normal prior with scale 0.5. We fix five degrees of freedom.
@@ -159,7 +159,7 @@ A country event $H_c$ removes fraction $d$ of generation. Electricity $G$ is in 
 \]
 The 15\% carbon share and 3.5\% annual charge are assumptions. The shock combines a common $0.055t_5$, a country normal with standard deviation 0.045 and an independent project normal with standard deviation 0.07. This is an unbounded one-year return proxy. It omits debt waterfalls, currency hedges, construction delay and default recovery. The inverse-cost mapping assumes divisible exposure to projects of comparable design.
 
-\nextpage{How the mandate enters the optimization}
+\nextpage{Portfolio objectives and investment limits}
 Let $w_i$ be the share of capital allocated to project $i$ and $B=100$ the budget in USD millions. For a simulated return matrix $R$, scenario loss is $L_k=-(Rw)_k$. A positive loss denotes a decline in value. We report the inverse empirical distribution at confidence $\alpha=0.95$ as value at risk. For $N$ equally weighted draws the expected shortfall is \cite{cvar}
 \[
  C(w)=\min_z\left[z+\frac{1}{N(1-\alpha)}
@@ -174,13 +174,13 @@ For each project set $J_i=j_i h_i\,\mathrm{E}[1/K_i^*]$, where $h_i$ takes value
  +p_3\frac{\bar A^\top w}{1000}
  +p_4\frac{J^\top w}{5}.
 \]
-The denominators set exchange rates between objectives. With equal preferences a one percentage point return gain offsets a reduction of 200 tonnes per USD million. This explicit choice is consequential even before the committee adjusts the sliders.
+The denominators set exchange rates between objectives. With equal preferences a one percentage point return gain offsets a reduction of 200 tonnes per USD million. Changing these scales would alter the allocation even with the same preference weights.
 
-We require full investment, $0\leq w_i\leq\min(0.08,I_i/B)$, country weights at most 22\%, technology weights at most 55\% and an average design return of at least 2.5\%. The observed commitment therefore caps a possible ticket. It never labels a realized payoff. The optional income floor applies to the sum of weights in low-income economies.
+We require full investment, $0\leq w_i\leq\min(0.08,I_i/B)$, country weights at most 22\%, technology weights at most 55\% and an average design return of at least 2.5\%. The recorded commitment thus limits each position, even though we exclude it from the forecast inputs. The optional income floor applies to the sum of weights in low-income economies.
 
 CVXPY and HiGHS solve the linear programs. We examine equal preferences, four single-objective rules and 32 Dirichlet draws with all concentration parameters equal to one. A PyPortfolioOpt minimum-variance portfolio and a neural balanced portfolio bring the count to 39. The latter uses independently estimated cost parameters at design time. All 39 face the same evaluation draws.
 
-\nextpage{How much carbon does the social preference cost?}
+\nextpage{Estimated emissions and the social score}
 \begin{center}
 \begin{tabular}{lrrrrr}
 \toprule
@@ -226,12 +226,12 @@ High warming &12&.25&.00&.19&8.89\%&7.85\%\\
 
 The jump lifts the delayed scenario's expected price to USD 40.64. High warming reduces avoidance from 109,266 to 106,646 tonnes. Price and physical exposure change together. Neither the Carbon Pricing Dashboard \cite{pricing} nor the Climate Change Knowledge Portal \cite{cckp} supplied these parameters. A site study would require local hazards, damage functions and instrument-specific eligibility.
 
-\subsection*{Can the optimizer learn the wrong tail?}
+\subsection*{Tail risk on fresh simulations}
 With 384 draws the worst 5\% contain only 19.2 observations by weight. A portfolio can appear safe by avoiding the particular losses in those draws. The minimum-CVaR portfolio records 4.51\% on the design sample and 6.81\% on fresh draws. The return-maximizing portfolio records 6.36\% on those same fresh draws.
 
 Across ten design seeds, increasing the sample from 192 to 1,536 draws narrows the average minimum-CVaR gap from 5.31 to 0.64 percentage points. At 1,536 draws the minimum-CVaR and balanced portfolios average 6.24\% and 6.21\% on the common evaluation panel. Three basis points carry little weight given the sampling variation and reliance on a single evaluation panel.
 
-\nextpage{What changes the destination of capital?}
+\nextpage{Allocation sensitivity and conclusions}
 The balanced rule sends 55.0\% to lower-middle income economies and the rest to upper-middle income economies. The six low-income candidates include four small hydro schemes, a wind project in Mozambique and a solar project in Burkina Faso. A high score per MW can be offset by a high estimated commitment per MW.
 
 We impose a minimum aggregate share for these six projects, solve again and evaluate on the same orderly panel. Reallocation is half the sum of absolute changes in weights relative to the unconstrained balanced rule.
@@ -248,16 +248,16 @@ Floor & Reallocated & Mean & CVaR & kt CO$_2$ & Points\\
 \bottomrule
 \end{tabular}
 \end{center}
-Each floor binds. Moving from 10\% to 20\% doubles the dollars directed to the target group while reducing the composite score by almost five points. A committee that cares about the destination of money can audit a spending floor directly. A committee that cares about employment would need payroll and contracting data.
+At the 20\% floor, USD 20 million goes to the six eligible projects as a group. A further USD 7.88 million shifts among the other projects as the optimizer adjusts the remaining positions. Raising the floor from 10\% to 20\% reduces the social score by almost five points because the score also depends on technology and estimated capacity per dollar.
 
-\subsection*{What actually moves USD 69 million?}
+\subsection*{Forecasts and the allocation of capital}
 Prediction accuracy and the decision it informs deserve separate checks \cite{spo}. We keep the original mandate, 384 draws and seed fixed. Relative to the tree allocation, replacing only the median cost estimates moves USD 64.35 million. Replacing only the fitted error distribution moves USD 12.02 million. Replacing both moves USD 68.97 million. These effects overlap because each change triggers a new constrained optimization.
 
-Consider the 7.6 MW Tanzanian hydro expansion (PPI 11879). The neural estimate of USD 1.05 million per MW buys over twice the modeled capacity per dollar of the tree estimate of 2.27. Its allocation rises from zero to the USD 8 million cap. The recorded commitment was USD 15 million, or 1.97 per MW. Here the apparent bargain warrants scrutiny.
+For the Tanzanian expansion (PPI 11879), the tree estimate is USD 2.27 million per MW and the neural estimate is USD 1.05 million. The recorded commitment implies USD 1.97 million per MW. Replacing the median forecasts alone takes the allocation from zero to the USD 8 million cap. Changing only the residual distribution leaves it at zero.
 
-Each model favors its own holdings on simulated return. Under tree assumptions the tree portfolio earns 10.06\% against 9.70\% for the neural one. Neural assumptions reverse the ranking (13.26\% versus 17.23\%). Substituting recorded commitments and removing cost noise gives 8.80\% versus 10.01\%. Cash flows remain hypothetical throughout. The USD 69 million measures disagreement about where to invest. It says nothing about realized profits.
+The ranking of simulated returns depends on the forecasts used to value the holdings. Under tree assumptions the tree portfolio earns 10.06\% and the neural portfolio 9.70\%. Under neural assumptions the same portfolios earn 13.26\% and 17.23\%, respectively. Substituting recorded commitments and removing cost noise gives 8.80\% and 10.01\%. All three calculations retain hypothetical operating cash flows.
 
-A committee could require the alternative to reduce errors on recent local projects, maintain interval coverage and improve the chosen objectives after allowing for the cost of changing commitments. If the ranking depends on whose forecasts supply the cash flows, the first step is to verify the projects with the largest proposed changes.
+\textbf{Implications for review.} A fund with a limited engineering budget could rank projects by the absolute change in proposed funding across models. The Tanzanian expansion would warrant review even though the trees perform better on average. A local estimate could resolve a disagreement worth the full project limit. Whether such reviews improve realized returns remains an empirical question.
 
 \clearpage
 \section*{Reproduction notes}
@@ -272,5 +272,11 @@ Run \texttt{make study} to rebuild the tables and figures, then \texttt{make pap
 \setlength{\parskip}{2pt}
 \bibliographystyle{plain}
 \bibliography{references}
+\endgroup
+\vfill
+\begingroup
+\small
+\hrule width 0.25\linewidth height 0.4pt
+\noindent\textbf{Use of generative AI.} I used generative AI to help write and review code, check reported figures against simulation outputs, and draft and edit this paper. I take responsibility for the analysis and its interpretation.\par
 \endgroup
 \end{document}
